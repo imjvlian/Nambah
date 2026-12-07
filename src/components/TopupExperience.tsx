@@ -33,6 +33,7 @@ import NominalSections, { type ProductArtwork } from "@/components/NominalSectio
 import AccountTargetForm, {
   type UsernameCheckState,
 } from "@/components/AccountTargetForm";
+import GuestReceiptForm from "@/components/GuestReceiptForm";
 import PriceBreakdown from "@/components/PriceBreakdown";
 import { BRAND } from "@/lib/brand";
 
@@ -1336,81 +1337,20 @@ export default function TopupExperience({
             }}
           />
           {viewerState === "guest" && (
-            <div
-              className="form-block guest-receipt-block"
-              id="receipt-contact"
-            >
-              {contactError && (
-                <div
-                  className="account-validation-error"
-                  role="alert"
-                  aria-live="assertive"
-                >
-                  <span
-                    className="account-validation-error-icon"
-                    aria-hidden="true"
-                  >
-                    !
-                  </span>
-                  <span className="account-validation-error-copy">
-                    <strong>Kontak struk belum lengkap</strong>
-                    <small>{contactError}</small>
-                  </span>
-                </div>
-              )}
-
-              <div className="form-label">
-                <span className="step-number">✉</span>
-                <div>
-                  <strong>Kirim struk ke</strong>
-                  <small>
-                    Anda belum masuk — struk transaksinya akan dikirim ke email
-                    dan WhatsApp ini.
-                  </small>
-                </div>
-              </div>
-
-              <div className="input-grid two guest-receipt-fields">
-                <label>
-                  <span>Email</span>
-                  <input
-                    autoComplete="email"
-                    inputMode="email"
-                    type="email"
-                    maxLength={254}
-                    placeholder="nama@email.com"
-                    value={guestEmail}
-                    onChange={(event) => {
-                      setGuestEmail(event.target.value);
-                      setContactError("");
-                    }}
-                  />
-                </label>
-
-                <label>
-                  <span>Nomor WhatsApp</span>
-                  <input
-                    autoComplete="tel"
-                    inputMode="tel"
-                    type="tel"
-                    maxLength={20}
-                    placeholder="081234567890"
-                    value={guestWhatsapp}
-                    onChange={(event) => {
-                      setGuestWhatsapp(event.target.value);
-                      setContactError("");
-                    }}
-                  />
-                </label>
-              </div>
-
-              <p className="guest-receipt-note">
-                Kontak ini hanya dipakai untuk mengirim struk dan memperbarui
-                status pesanan. Tidak untuk keperluan lain.
-              </p>
-            </div>
+            <GuestReceiptForm
+              guestEmail={guestEmail}
+              guestWhatsapp={guestWhatsapp}
+              contactError={contactError}
+              onGuestEmailChange={(value) => {
+                setGuestEmail(value);
+                setContactError("");
+              }}
+              onGuestWhatsappChange={(value) => {
+                setGuestWhatsapp(value);
+                setContactError("");
+              }}
+            />
           )}
-
           <NominalSections
             game={selectedGame}
             bestDealItems={bestDealItems}
