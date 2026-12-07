@@ -32,8 +32,7 @@ import {
   type PublicPricingResult,
 } from "@/lib/public-pricing";
 import { takeRetryPrefill } from "@/lib/order-retry";
-import { groupPaymentMethods } from "@/lib/payment-method-groups";
-import PaymentMethodIcon from "@/components/PaymentMethodIcon";
+import PaymentMethodGroups from "@/components/PaymentMethodGroups";
 import PriceBreakdown from "@/components/PriceBreakdown";
 import { BRAND } from "@/lib/brand";
 
@@ -427,26 +426,6 @@ export default function TopupExperience({
   const promoSectionRef = useRef<HTMLDivElement | null>(null);
 
   const [paymentId, setPaymentId] = useState(defaultPayment.id);
-  /*
-   * Grup metode pembayaran tertutup secara default (28 Okt 2026): user
-   * membuka grup yang ingin dilihat. `openGroups` menyimpan label grup yang
-   * sedang dibuka — awalnya kosong, jadi semua grup collapse.
-   */
-  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
-
-  const isGroupOpen = (label: string) =>
-    openGroups.has(label) ||
-    groupPaymentMethods(paymentMethods).some(
-      (group) => group.label === label && group.methods.some(({ id }) => id === paymentId),
-    );
-  const toggleGroup = (label: string) => {
-    setOpenGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(label)) next.delete(label);
-      else next.add(label);
-      return next;
-    });
-  };
   const [userId, setUserId] = useState("");
   const [serverId, setServerId] = useState("");
   const [usernameCheck, setUsernameCheck] = useState<UsernameCheckState>({
@@ -2195,75 +2174,17 @@ export default function TopupExperience({
                 <div>
                   <strong>Metode pembayaran</strong>
                   <small>
-                    Pilih kanal yang Anda suka. Biaya layanan Midtrans
-                    ditambahkan di halaman pembayaran sesuai kanal yang
-                    dipilih; pesanan diverifikasi otomatis sebelum diproses.
+                    Pilih kanal yang Anda suka. Biaya layanan per kanal
+                    ditampilkan di ringkasan harga; pesanan diverifikasi
+                    otomatis sebelum diproses.
                   </small>
                 </div>
               </div>
-              {/* Kartu per-kanal dalam grup (owner 28 Okt): QRIS, E-Wallet,
-                  Virtual Account — tiap kanal kartu kecil bericon logonya.
-                  Grup collapse secara default; user membuka grup yang ingin
-                  dilihat. Kanal aktif datang dari DB (migrasi 061);
-                  pengelompokan di sisi klien mengikuti konvensi id. */}
-              {groupPaymentMethods(paymentMethods).map((group) => (
-                <div className="payment-group" key={group.label}>
-                  <button
-                    type="button"
-                    className="payment-group-toggle"
-                    aria-expanded={isGroupOpen(group.label)}
-                    onClick={() => toggleGroup(group.label)}
-                  >
-                    <span className="payment-group-label">{group.label}</span>
-                    <span className="payment-group-chevron">
-                      <svg
-                        viewBox="0 0 10 6"
-                        fill="none"
-                        xmlns="http://www.w3.org/2000/svg"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="M1 1l4 4 4-4"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </span>
-                  </button>
-                  {isGroupOpen(group.label) && (
-                    <div className="payment-grid">
-                      {group.methods.map((method) => (
-                        <label
-                          className={`payment-card ${
-                            paymentId === method.id ? "active" : ""
-                          }`}
-                          key={method.id}
-                        >
-                          <input
-                            checked={paymentId === method.id}
-                            name="payment"
-                            type="radio"
-                            value={method.id}
-                            onChange={() => setPaymentId(method.id)}
-                          />
-                          <span className="payment-card-icon">
-                            <PaymentMethodIcon id={method.id} />
-                          </span>
-                          <span className="payment-card-name">
-                            {method.name}
-                          </span>
-                          <span className="payment-card-detail">
-                            {method.detail}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-
+              <PaymentMethodGroups
+                methods={paymentMethods}
+                paymentId={paymentId}
+                onSelect={setPaymentId}
+              />
               {isMerchantRetail ? (
                 <div className="merchant-picker form-block">
                   <div className="form-label">

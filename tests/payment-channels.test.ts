@@ -169,25 +169,30 @@ test("grup kartu: QRIS / E-Wallet / Virtual Account, urut stabil", () => {
 
 test("UI kartu grup: struktur payment-group/grid/card + icon per kanal", () => {
   const ui = readFileSync("src/components/TopupExperience.tsx", "utf8");
+  const groups = readFileSync(
+    "src/components/PaymentMethodGroups.tsx",
+    "utf8",
+  );
   const icon = readFileSync("src/components/PaymentMethodIcon.tsx", "utf8");
 
   assert.ok(
-    ui.includes("groupPaymentMethods(paymentMethods)"),
-    "daftar DB dikelompokkan lewat helper",
+    ui.includes("<PaymentMethodGroups") &&
+      groups.includes("groupPaymentMethods(methods)"),
+    "daftar DB dikelompokkan lewat helper di dalam PaymentMethodGroups",
   );
   assert.ok(
-    ui.includes('className="payment-group"') &&
-      ui.includes('className="payment-grid"') &&
-      ui.includes('className="payment-card'),
+    groups.includes('className="payment-group"') &&
+      groups.includes('className="payment-grid"') &&
+      groups.includes('className="payment-card'),
     "grup > grid > kartu dirender di checkout",
   );
   assert.ok(
-    ui.includes("<PaymentMethodIcon id={method.id} />"),
+    groups.includes("<PaymentMethodIcon id={method.id} />"),
     "tiap kanal memuat icon logonya",
   );
-  // Radio tetap: nilai & handler setPaymentId supaya pilihan ikut ke order.
-  assert.match(ui, /value=\{method\.id\}/);
-  assert.match(ui, /onChange=\{\(\) => setPaymentId\(method\.id\)\}/);
+  // Radio tetap: nilai & handler onSelect supaya pilihan ikut ke order.
+  assert.match(groups, /value=\{method\.id\}/);
+  assert.match(groups, /onChange=\{\(\) => onSelect\(method\.id\)\}/);
 
   // Aset logo tiap kanal AKTIF terpasang di komponen ikon (path aset ada
   // di LOGO_ASSETS); fallback chip tetap tersedia untuk kanal tanpa aset.
@@ -224,13 +229,16 @@ test("pilihan awal otomatis ke QRIS (default selection)", () => {
 });
 
 test("grup collapse secara default; state openGroups awal kosong", () => {
-  const ui = readFileSync("src/components/TopupExperience.tsx", "utf8");
+  const groups = readFileSync(
+    "src/components/PaymentMethodGroups.tsx",
+    "utf8",
+  );
   assert.ok(
-    ui.includes("useState<Set<string>>(new Set())"),
+    groups.includes("useState<Set<string>>(new Set())"),
     "state grup terbuka dimulai kosong (semua grup collapse)",
   );
   assert.ok(
-    ui.includes("aria-expanded={isGroupOpen(group.label)}"),
+    groups.includes("aria-expanded={isGroupOpen(group.label)}"),
     "label grup berfungsi sebagai tombol toggle collapse",
   );
 });
