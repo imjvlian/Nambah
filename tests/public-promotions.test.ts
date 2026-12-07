@@ -131,7 +131,7 @@ test("halaman /promo: kartu dengan salin kode, empty state, SEO", () => {
 
 test("discoverability: link promo di footer, checkout, dan sitemap", () => {
   const footer = readFileSync("src/components/SiteFooter.tsx", "utf8");
-  const topup = readFileSync("src/components/TopupExperience.tsx", "utf8");
+  const promoForm = readFileSync("src/components/PromoReferralForm.tsx", "utf8");
   const sitemap = readFileSync("src/app/sitemap.ts", "utf8");
 
   assert.ok(
@@ -139,7 +139,7 @@ test("discoverability: link promo di footer, checkout, dan sitemap", () => {
     "footer: kolom Jelajahi menampilkan Promo",
   );
   assert.ok(
-    topup.includes('href="/promo"'),
+    promoForm.includes('href="/promo"'),
     "checkout: kolom promo punya link ke halaman promo",
   );
   assert.ok(

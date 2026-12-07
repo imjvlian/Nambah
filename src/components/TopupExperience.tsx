@@ -34,6 +34,7 @@ import AccountTargetForm, {
   type UsernameCheckState,
 } from "@/components/AccountTargetForm";
 import GuestReceiptForm from "@/components/GuestReceiptForm";
+import PromoReferralForm from "@/components/PromoReferralForm";
 import PriceBreakdown from "@/components/PriceBreakdown";
 import { BRAND } from "@/lib/brand";
 
@@ -218,23 +219,6 @@ type TopupExperienceProps = {
    */
   railPanel?: ReactNode;
 };
-
-function promoCountdownLabel(endsAt: string, now: number) {
-  const remaining = new Date(endsAt).getTime() - now;
-  if (remaining <= 0) return null;
-  const totalSeconds = Math.floor(remaining / 1000);
-  if (totalSeconds >= 24 * 3600) {
-    const days = Math.floor(totalSeconds / 86400);
-    const hours = Math.floor((totalSeconds % 86400) / 3600);
-    return `${days}h ${hours}j`;
-  }
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  return [hours, minutes, seconds]
-    .map((part) => String(part).padStart(2, "0"))
-    .join(":");
-}
 
 export default function TopupExperience({
   games,
@@ -1359,110 +1343,27 @@ export default function TopupExperience({
             onSelectPackage={selectPackage}
           />
 
-          <div
-            className="form-block"
-                        ref={promoSectionRef}
-            style={{ scrollMarginTop: "90px" }}
-          >
-            <div className="form-label">
-              <span className="step-number">3</span>
-              <div>
-                <strong>Promo dan referral</strong>
-                <small>
-                  Punya kode promo atau referral? Masukkan di sini — potongannya
-                  langsung kelihatan di total.{" "}
-                  {/* P4.1: halaman promo publik — jalur discoverability utama
-                      selain footer; ditaruh persis di titik orang memikirkan
-                      "ada promo nggak ya?" */}
-                  <a className="promo-hint-link" href="/promo">
-                    Lihat semua promo yang sedang jalan →
-                  </a>
-                </small>
-              </div>
-            </div>
-
-            <div className="discount-stack">
-              <label className="discount-field">
-                <span>Kode promo</span>
-                <span className="discount-input-row">
-                  <input
-                    autoCapitalize="characters"
-                    placeholder="Contoh: WELCOME"
-                    value={promoInput}
-                    onChange={(event) =>
-                      setPromoInput(event.target.value.toUpperCase())
-                    }
-                  />
-                  <button type="button" onClick={applyPromo}>
-                    Pakai
-                  </button>
-                </span>
-              </label>
-              <label className="discount-field">
-                <span>
-                  Kode referral <em>opsional</em>
-                </span>
-                <span className="discount-input-row">
-                  <input
-                    autoCapitalize="characters"
-                    placeholder="Contoh: TEMAN"
-                    value={referralInput}
-                    onChange={(event) =>
-                      setReferralInput(event.target.value.toUpperCase())
-                    }
-                  />
-                  <button type="button" onClick={applyReferral}>
-                    Pakai
-                  </button>
-                </span>
-              </label>
-              {/* Hint login diletakkan di bawah kedua input supaya tidak menutupi
-                  label field saat pertama kali dibuka. */}
-              {viewerState === "guest" && (
-                <p className="inline-message discount-login-hint">
-                  💡 Kode promo & referral khusus pengguna login —{" "}
-                  <a href="/login?next=%23topup">masuk</a> atau{" "}
-                  <a href="/register?next=%23topup">daftar gratis</a> dulu untuk
-                  memakainya.
-                </p>
-              )}
-            </div>
-
-            {promoMessage && <p className="inline-message">{promoMessage}</p>}
-            {promoEndsAt &&
-              appliedPromoCode &&
-              promoCountdownLabel(promoEndsAt, promoCountdownNow) && (
-                <p className="inline-message promo-countdown">
-                  ⏳ Promo berakhir dalam{" "}
-                  <b>{promoCountdownLabel(promoEndsAt, promoCountdownNow)}</b>
-                </p>
-              )}
-            {referralMessage && (
-              <p className="inline-message referral-message">
-                {referralMessage}
-              </p>
-            )}
-            {pricingError && (
-              <p className="inline-message warning">{pricingError}</p>
-            )}
-
-            {pricing.referralCode && pricing.referralDiscount > 0 && (
-              <p className="referral-active">
-                Referral {pricing.referralCode} aktif · Anda hemat{" "}
-                {formatIDR(pricing.referralDiscount)}.
-                {pricing.referralDiscountCapped
-                  ? " Benefit disesuaikan otomatis agar transaksi tetap aman."
-                  : ""}
-              </p>
-            )}
-            {(appliedPromoCode || appliedReferralCode) &&
-              pricing.rejectionReason && (
-                <p className="inline-message warning">
-                  {pricing.rejectionReason}
-                </p>
-              )}
-          </div>
-
+          <PromoReferralForm
+            sectionRef={promoSectionRef}
+            promoInput={promoInput}
+            referralInput={referralInput}
+            onPromoInputChange={setPromoInput}
+            onReferralInputChange={setReferralInput}
+            onApplyPromo={applyPromo}
+            onApplyReferral={applyReferral}
+            isGuest={viewerState === "guest"}
+            promoMessage={promoMessage}
+            promoEndsAt={promoEndsAt}
+            appliedPromoCode={appliedPromoCode}
+            promoCountdownNow={promoCountdownNow}
+            referralMessage={referralMessage}
+            pricingError={pricingError}
+            referralCode={pricing.referralCode}
+            referralDiscount={pricing.referralDiscount}
+            referralDiscountCapped={pricing.referralDiscountCapped}
+            appliedReferralCode={appliedReferralCode}
+            rejectionReason={pricing.rejectionReason}
+          />
           <div className="form-block points-checkout-block">
             <div className="form-label">
               <span className="step-number">N+</span>
