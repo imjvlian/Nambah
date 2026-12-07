@@ -16,7 +16,7 @@ import test from "node:test";
  *   paket berulang).
  */
 
-const ui = readFileSync("src/components/TopupExperience.tsx", "utf8");
+const ui = readFileSync("src/components/NominalSections.tsx", "utf8");
 
 test("seksi mingguan/bulanan menampung WDP dan Elite Bundle", () => {
   const start = ui.indexOf("function getNominalSectionId");
