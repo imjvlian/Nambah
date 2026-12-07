@@ -38,24 +38,14 @@ import PromoReferralForm from "@/components/PromoReferralForm";
 import PointsCheckoutBlock, {
   type PointsSummary,
 } from "@/components/PointsCheckoutBlock";
+import MerchantPicker, {
+  type PublicMerchant,
+} from "@/components/MerchantPicker";
 import PriceBreakdown from "@/components/PriceBreakdown";
 import { BRAND } from "@/lib/brand";
 
 type PublicPaymentMethod = Pick<PaymentMethod, "id" | "name" | "detail">;
 
-/**
- * Toko ritel yang bisa dipilih di checkout.
- *
- * HANYA nama, lokasi, dan tarif yang dikirim. Tidak ada kode toko, PIN,
- * atau id akun kasir di sini - kolom itu hanya dipakai server-side saat
- * kasir memindai, dan membocorkannya ke browser pembeli berarti siapa pun
- * bisa mencoba login ke konter.
- */
-type PublicMerchant = {
-  id: string;
-  name: string;
-  address: string | null;
-};
 
 /**
  * Popup item limited — tujuh situasi, ditentukan server:
@@ -1386,49 +1376,11 @@ export default function TopupExperience({
                 onSelect={setPaymentId}
               />
               {isMerchantRetail ? (
-                <div className="merchant-picker form-block">
-                  <div className="form-label">
-                    <span className="step-number">5</span>
-                    <div>
-                      <strong>Pilih toko</strong>
-                      <small>
-                        Anda membayar langsung ke toko ini. Lacte hanya membantu
-                        meneruskan pesanannya.
-                      </small>
-                    </div>
-                  </div>
-
-                  {!merchantList.length ? (
-                    <p className="inline-message warning">
-                      Belum ada toko yang bisa menerima pesanan ini. Silakan
-                      pilih metode pembayaran lain.
-                    </p>
-                  ) : (
-                    <div className="payment-list">
-                      {merchantList.map((merchant) => (
-                        <label
-                          className={`payment-option ${selectedMerchantId === merchant.id ? "active" : ""}`}
-                          key={merchant.id}
-                        >
-                          <input
-                            checked={selectedMerchantId === merchant.id}
-                            name="merchant"
-                            type="radio"
-                            value={merchant.id}
-                            onChange={() => setSelectedMerchantId(merchant.id)}
-                          />
-                          <span className="radio-dot" />
-                          <span>
-                            <strong>{merchant.name}</strong>
-                            {merchant.address ? (
-                              <small>{merchant.address}</small>
-                            ) : null}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <MerchantPicker
+                  merchants={merchantList}
+                  selectedMerchantId={selectedMerchantId}
+                  onSelectMerchant={setSelectedMerchantId}
+                />
               ) : null}
             </div>
 
