@@ -34,6 +34,7 @@ import {
 import { takeRetryPrefill } from "@/lib/order-retry";
 import { groupPaymentMethods } from "@/lib/payment-method-groups";
 import PaymentMethodIcon from "@/components/PaymentMethodIcon";
+import PriceBreakdown from "@/components/PriceBreakdown";
 import { BRAND } from "@/lib/brand";
 
 type PublicPaymentMethod = Pick<PaymentMethod, "id" | "name" | "detail">;
@@ -2327,72 +2328,14 @@ export default function TopupExperience({
                   )}
                 </div>
               </div>
-              <div className="summary-line">
-                <span>Harga {BRAND.shortName}</span>
-                <strong>{formatIDR(pricing.sellingPrice)}</strong>
-              </div>
-              {pricing.promotionDiscount > 0 && (
-                <div className="summary-line discount">
-                  <span>Promo {pricing.promoCode}</span>
-                  <strong>-{formatIDR(pricing.promotionDiscount)}</strong>
-                </div>
-              )}
-              {pricing.referralDiscount > 0 && (
-                <div className="summary-line referral-benefit">
-                  <span>Benefit referral {pricing.referralCode}</span>
-                  <strong>-{formatIDR(pricing.referralDiscount)}</strong>
-                </div>
-              )}
-              {pricing.pointsDiscount > 0 && (
-                <div className="summary-line points-benefit">
-                  <span>
-                    Lacte Points ·{" "}
-                    {pricing.pointsRedeemed.toLocaleString("id-ID")} pts
-                  </span>
-                  <strong>-{formatIDR(pricing.pointsDiscount)}</strong>
-                </div>
-              )}
-              {viewerState === "authenticated" && pricing.pointsEarned > 0 && (
-                <div className="summary-line points-earn">
-                  <span>Points setelah success</span>
-                  <strong>
-                    +{pricing.pointsEarned.toLocaleString("id-ID")} pts
-                  </strong>
-                </div>
-              )}
-              {/*
-               * SATU baris biaya, yang isinya berubah mengikuti metode pembayaran.
-               *
-               * Dulu ada dua baris: "Biaya pembayaran" yang selalu Rp0, dan
-               * "Biaya layanan toko" terpisah. Dua-duanya menampilkan biaya,
-               * jadi user melihat dua baris yang harus dijumlahkan sendiri - dan
-               * tidak ada yang memberi tahu baris mana yang sudah termasuk di
-               * total.
-               *
-               * Sekarang hanya satu baris. Metode biasa: biaya layanan payment gateway -
-kini dinamai "Biaya layanan", bukan "Biaya pembayaran" (keputusan owner
-28 Okt 2026). Jalur ritel: "Biaya layanan toko". Fee Midtrans sendiri
-(Automatic Fee Imposition) ditambahkan di halaman pembayaran, bukan di
-total ini.
-               */}
-              {isMerchantRetail ? (
-                <div className="summary-line merchant-fee">
-                  <span>
-                    Biaya layanan toko
-                    {selectedMerchant ? ` · ${selectedMerchant.name}` : ""}
-                  </span>
-                  <strong>{formatIDR(pricing.merchantServiceFee)}</strong>
-                </div>
-              ) : (
-                <div className="summary-line">
-                  <span>Biaya layanan</span>
-                  <strong>
-                    {pricing.customerPaymentFee === 0
-                      ? "Rp0"
-                      : formatIDR(pricing.customerPaymentFee)}
-                  </strong>
-                </div>
-              )}
+              <PriceBreakdown
+                pricing={pricing}
+                variant="checkout"
+                showPointsEarned={viewerState === "authenticated"}
+                isMerchantRetail={isMerchantRetail}
+                merchantName={selectedMerchant ? selectedMerchant.name : null}
+                merchantServiceFee={pricing.merchantServiceFee}
+              />
               <div className="summary-total">
                 <span>Total</span>
                 <strong>

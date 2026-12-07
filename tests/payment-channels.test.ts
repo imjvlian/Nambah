@@ -99,25 +99,29 @@ test("orders route: QRIS mengarah ke other_qris, kanal lain passthrough", () => 
 test("label uang: 'Biaya layanan', bukan 'Biaya pembayaran' (D5)", () => {
   const topup = readFileSync("src/components/TopupExperience.tsx", "utf8");
   const orderView = readFileSync("src/components/OrderStatusView.tsx", "utf8");
+  const breakdown = readFileSync("src/components/PriceBreakdown.tsx", "utf8");
 
+  // Label hidup di komponen bersama PriceBreakdown (ekstrak 29 Okt 2026);
+  // kedua permukaan memakainya lewat <PriceBreakdown ... />.
   assert.ok(
-    topup.includes("<span>Biaya layanan</span>"),
-    "TopupExperience memakai label Biaya layanan",
+    breakdown.includes("<span>Biaya layanan</span>"),
+    "PriceBreakdown memakai label Biaya layanan",
+  );
+  assert.ok(
+    topup.includes("<PriceBreakdown") && orderView.includes("<PriceBreakdown"),
+    "checkout & order status sama-sama memakai PriceBreakdown",
   );
   // Yang dilarang adalah penggunaannya di UI (JSX); menyebut istilah lama
   // di komentar riwayat tidak masalah.
   assert.ok(
-    !topup.includes('<span>Biaya pembayaran<'),
-    "TopupExperience tidak lagi menampilkan 'Biaya pembayaran' sebagai baris UI",
-  );
-  assert.ok(
-    orderView.includes("<span>Biaya layanan</span>") &&
+    !breakdown.includes("<span>Biaya pembayaran<") &&
+      !topup.includes("<span>Biaya pembayaran<") &&
       !orderView.includes("<span>Biaya pembayaran<"),
-    "OrderStatusView ikut berganti label",
+    "tidak ada permukaan yang menampilkan 'Biaya pembayaran' sebagai baris UI",
   );
   // Jalur ritel tetap "Biaya layanan toko" - nama asal uangnya beda.
   assert.ok(
-    topup.includes("Biaya layanan toko"),
+    breakdown.includes("Biaya layanan toko"),
     "label jelajah ritel dipertahankan",
   );
 });

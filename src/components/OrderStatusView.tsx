@@ -13,6 +13,7 @@ import { previewOrderStorageKey, type PreviewOrder } from "@/lib/order-preview";
 import { paymentTypeLabel } from "@/lib/payment-label";
 import { formatIDR } from "@/lib/pricing";
 import OrderRatingForm from "@/components/OrderRatingForm";
+import PriceBreakdown from "@/components/PriceBreakdown";
 import OrderSummaryAdSlot from "@/components/OrderSummaryAdSlot";
 import {
   MERCHANT_TIMELINE_STEPS,
@@ -1177,43 +1178,7 @@ export default function OrderStatusView({ orderId }: { orderId: string }) {
             </dl>
 
             <div className="order-price-breakdown">
-              <div>
-                <span>Harga</span>
-                <strong>{formatIDR(pricing.sellingPrice)}</strong>
-              </div>
-              {pricing.promotionDiscount > 0 && (
-                <div className="saving">
-                  <span>Promo</span>
-                  <strong>-{formatIDR(pricing.promotionDiscount)}</strong>
-                </div>
-              )}
-              {pricing.referralDiscount > 0 && (
-                <div className="referral-saving">
-                  <span>Referral</span>
-                  <strong>-{formatIDR(pricing.referralDiscount)}</strong>
-                </div>
-              )}
-              {pricing.pointsDiscount > 0 && (
-                <div className="points-saving">
-                  <span>
-                    Lacte Points ·{" "}
-                    {pricing.pointsRedeemed.toLocaleString("id-ID")} pts
-                  </span>
-                  <strong>-{formatIDR(pricing.pointsDiscount)}</strong>
-                </div>
-              )}
-              {pricing.pointsEarned > 0 && (
-                <div className="points-earned">
-                  <span>Points setelah success</span>
-                  <strong>
-                    +{pricing.pointsEarned.toLocaleString("id-ID")} pts
-                  </strong>
-                </div>
-              )}
-              <div>
-                <span>Biaya layanan</span>
-                <strong>{formatIDR(pricing.customerPaymentFee)}</strong>
-              </div>
+              <PriceBreakdown pricing={pricing} variant="order" />
             </div>
 
             <div className="order-grand-total">
