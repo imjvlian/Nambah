@@ -12,6 +12,11 @@ import AffiliateDirectoryPanel from "@/components/AffiliateDirectoryPanel";
 import ReceiptsSection, {
   type ReceiptRow,
 } from "@/components/admin/sections/ReceiptsSection";
+import UsersSection, {
+  USERS_PER_PAGE,
+  type AdminAccountsPayload,
+  type AdminUsersPayload,
+} from "@/components/admin/sections/UsersSection";
 import { STATUS_LABEL as ORDER_STATUS_LABELS } from "@/lib/order-status-display";
 import {
   canManageAdmins,
@@ -340,38 +345,6 @@ type AdminOrderDetail = {
   refund: Record<string, unknown> | null;
 };
 
-type AdminAccountsPayload = {
-  admins: Array<{
-    userId: string;
-    role: "admin" | "superadmin";
-    active: boolean;
-    createdAt: string | null;
-    updatedAt: string | null;
-    activeSuperadmins: number;
-    email: string | null;
-    displayName: string | null;
-    whatsapp: string | null;
-    /** Baris ini adalah akun yang sedang logged in. */
-    isSelf: boolean;
-  }>;
-};
-
-type AdminUsersPayload = {
-  users: Array<{
-    userId: string;
-    displayName: string | null;
-    email: string | null;
-    whatsapp: string | null;
-    preferredReceiptChannel: string;
-    profileUpdatedAt: string | null;
-    orders: number;
-    success: number;
-    spend: number;
-    lastOrderAt: string | null;
-  }>;
-  /** Jumlah seluruh akun terdaftar, bukan jumlah baris yang sedang tampil. */
-  total: number;
-};
 
 type MerchantRow = {
   id: string;
@@ -703,16 +676,6 @@ const REPORT_PRESET_OPTIONS = [
  * lipatan adalah paginasi yang tidak dipakai.
  */
 const CASH_DAYS_PER_PAGE = 14;
-
-/**
- * Baris pengguna per halaman.
- *
- * 25, bukan 100. Seratus baris sekaligus terlihat cukup sampai daftar ini
- * melewati angka itu - lalu user ke-101 dan seterusnya hilang tanpa jalan
- * apa pun untuk ditemukan. Yang lebih pendek lebih enak dibaca, dan
- * pencarian menutup sisanya.
- */
-const USERS_PER_PAGE = 25;
 
 const COMMISSION_STATUS_LABEL: Record<string, string> = {
   pending: "Menunggu",
@@ -6979,295 +6942,30 @@ const txDataStamp = txRange.preset
           )}
 
           {section === "users" && (
-            <>
-              <SectionHead
-                eyebrow="Akun"
-                title="Pengguna & akses"
-                copy="Lookup customer memakai profile server-side dan agregasi transaksi tanpa mengekspos credential auth."
-              />
-
-              {/*
-               * Kartu akun admin hanya untuk yang boleh mengelolanya.
-               *
-               * Menyembunyikan bagian ini di klien bukan pengaman - route-nya sudah
-               * menolak 403. Tapi menampilkan tombol yang pasti ditolak
-               * hanya membingungkan, dan membuat operator mengira fiturnya
-               * rusak.
-               */}
-              {canManageAdmins(adminRole) && (
-                <section className="acc-admin-access">
-                  <header className="acc-admin-access-head">
-                    <div>
-                      <h3>Akun admin</h3>
-                      <p>
-                        {adminAccounts?.admins.filter((item) => item.active).length ?? 0} aktif
-                        dari {adminAccounts?.admins.length ?? 0} akun terdaftar.
-                        {" "}Menonaktifkan akses tidak langsung mengeluarkan orang dari
-                        dashboard: sesi yang sedang berjalan tetap berlaku sampai
-                        cookie habis, sekitar 2 jam.
-                      </p>
-                    </div>
-                  </header>
-
-                  <div className="acc-admin-access-list">
-                    {(adminAccounts?.admins ?? []).map((item) => {
-                      /*
-                       * Syarat disable dihitung di klien dengan fungsi yang
-                       * SAMA dengan yang dipakai server. Mengulang syaratnya
-                       * di sini dengan tangan sudah pasti akan menyimpang
-                       * begitu aturannya berubah.
-                       */
-                      const blocksLastSuperadmin = wouldRemoveLastSuperadmin({
-                        targetRole: item.role,
-                        targetActive: item.active,
-                        nextActive: false,
-                        nextRole: item.role,
-                        activeSuperadminCount: item.activeSuperadmins,
-                      });
-                      const isBusy = busy === `admin-access:${item.userId}`;
-                      const demoteBlocked = item.isSelf || blocksLastSuperadmin;
-
-                      return (
-                        <div
-                          className={`acc-admin-access-row${item.active ? "" : " is-off"}`}
-                          key={item.userId}
-                        >
-                          <div>
-                            <strong>
-                              {item.displayName ?? item.email ?? item.userId.slice(0, 8) + "…"}
-                              {item.isSelf && <em className="acc-self-tag">akun Anda</em>}
-                            </strong>
-                            <span>
-                              {item.email ?? item.whatsapp ?? item.userId}
-                            </span>
-                          </div>
-                          <span className={`acc-role-chip ${item.role}`}>
-                            {item.role === "superadmin" ? "Superadmin" : "Admin"}
-                          </span>
-                          <span className={`acc-status ${item.active ? "success" : "failed"}`}>
-                            {item.active ? "Aktif" : "Nonaktif"}
-                          </span>
-                          {item.active ? (
-                            <button
-                              type="button"
-                              className="acc-btn-danger"
-                              disabled={demoteBlocked || isBusy}
-                              title={
-                                item.isSelf
-                                  ? "Anda tidak bisa mencabut akses milik akun Anda sendiri."
-                                  : blocksLastSuperadmin
-                                    ? "Ini superadmin aktif terakhir. Menonaktifkannya akan menutup dashboard untuk semua orang."
-                                    : "Cabut akses dashboard dari akun ini."
-                              }
-                              onClick={() =>
-                                void changeAdminAccess({
-                                  userId: item.userId,
-                                  role: item.role,
-                                  active: false,
-                                })
-                              }
-                            >
-                              {isBusy ? "Menyimpan..." : "Nonaktifkan"}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="acc-btn"
-                              disabled={isBusy}
-                              onClick={() =>
-                                void changeAdminAccess({
-                                  userId: item.userId,
-                                  role: item.role,
-                                  active: true,
-                                })
-                              }
-                            >
-                              {isBusy ? "Menyimpan..." : "Aktifkan lagi"}
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                    {adminAccounts && adminAccounts.admins.length === 0 && (
-                      <div className="acc-empty">Belum ada akun admin.</div>
-                    )}
-                  </div>
-                </section>
-              )}
-
-              {/*
-               * Pencarian + jumlah total.
-               *
-               * Jumlah total selalu ditulis walaupun tabel sedang memangkas. Tanpa
-               * angka ini, operator tidak punya alasan untuk menduga
-               * bahwa ada akun yang tidak terlihat - dan itulah bentuk
-               * bug yang baru saja diperbaiki: user terdaftar tapi tidak
-               * pernah muncul di mana pun.
-               */}
-              <div className="acc-users-toolbar">
-                <label className="acc-field">
-                  <span>Cari pengguna</span>
-                  <input
-                    type="search"
-                    value={usersQuery}
-                    aria-label="Cari pengguna berdasarkan nama, email, atau WhatsApp"
-                    placeholder="nama, email, atau WhatsApp"
-                    onChange={(event) => {
-                      setUsersQuery(event.target.value);
-                      // Halaman kembali ke awal: menjaga halaman 4 saat
-                      // hasil menyempit membuat daftar tampak kosong.
-                      setUsersPage(0);
-                    }}
-                  />
-                </label>
-                <p className="acc-table-note">
-                  {normalizedUsersQuery
-                    ? `${filteredUsers.length} dari ${usersData?.total ?? 0} akun cocok dengan "${usersQuery.trim()}".`
-                    : `${usersData?.total ?? 0} akun terdaftar. Akun yang belum pernah-ordered atau menyimpan profil tetap ikut dihitung.`}
-                </p>
-              </div>
-
-              <div className="acc-table-card">
-                <div className="acc-users-head">
-                  <span>Pengguna</span>
-                  <span>WhatsApp</span>
-                  <span>Pesanan</span>
-                  <span>Total belanja</span>
-                  {canManageAdmins(adminRole) && <span>Akses admin</span>}
-                </div>
-                {visibleUsers.map((item) => {
-                  /*
-                   * Status admin diambil dari daftar akun admin, bukan
-                   * dijawab ulang di sini. Dua sumber berarti dua jawaban
-                   * yang bisa berbeda - dan layar akan menampilkan "bukan
-                   * admin" untuk orang yang sebenarnya punya akses.
-                   */
-                  const adminRow = adminAccounts?.admins.find(
-                    (entry) => entry.userId === item.userId,
-                  );
-                  const canSeeControls = canManageAdmins(adminRole);
-                  const chosenRole = promoteRole[item.userId] ?? "admin";
-                  const isBusy = busy === `admin-access:${item.userId}`;
-
-                  return (
-                  <div className="acc-users-row" key={item.userId}>
-                    <div>
-                      <strong>
-                        {item.displayName ?? item.email ?? item.userId.slice(0, 8) + "…"}
-                      </strong>
-                      <span>
-                        {item.displayName && item.email ? item.email : item.userId}
-                      </span>
-                    </div>
-                    <span>{item.whatsapp ?? "-"}</span>
-                    <strong>{item.orders} · {item.success} success</strong>
-                    <div>
-                      <strong>{formatIDR(item.spend)}</strong>
-                      <span>{formatTime(item.lastOrderAt)}</span>
-                    </div>
-                    {canSeeControls && (
-                      <div className="acc-users-access">
-                        {adminRow ? (
-                          <>
-                            <span
-                              className={`acc-role-chip ${adminRow.role}${
-                                adminRow.active ? "" : " is-off"
-                              }`}
-                            >
-                              {adminRow.role === "superadmin" ? "Superadmin" : "Admin"}
-                            </span>
-                            {!adminRow.active && <small>nonaktif</small>}
-                          </>
-                        ) : (
-                          <>
-                            <select
-                              aria-label={`Role untuk ${item.displayName ?? item.email ?? item.userId}`}
-                              value={chosenRole}
-                              disabled={isBusy}
-                              onChange={(event) =>
-                                setPromoteRole((current) => ({
-                                  ...current,
-                                  [item.userId]: event.target.value as
-                                    | "admin"
-                                    | "superadmin",
-                                }))
-                              }
-                            >
-                              <option value="admin">Admin</option>
-                              <option value="superadmin">Superadmin</option>
-                            </select>
-                            <button
-                              type="button"
-                              className="acc-btn"
-                              disabled={isBusy}
-                              onClick={() =>
-                                void changeAdminAccess({
-                                  userId: item.userId,
-                                  role: chosenRole,
-                                  active: true,
-                                })
-                              }
-                            >
-                              {isBusy ? "..." : "Berikan"}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  );
-                })}
-                {usersData && usersData.users.length === 0 && (
-                  <div className="acc-empty">Belum ada akun terdaftar.</div>
-                )}
-                {usersData &&
-                  usersData.users.length > 0 &&
-                  filteredUsers.length === 0 && (
-                    <div className="acc-empty">
-                      Tidak ada akun yang cocok dengan &quot;{usersQuery.trim()}&quot;.
-                    </div>
-                  )}
-              </div>
-
-              {usersPageCount > 1 && (
-                <div className="acc-tx-pagination">
-                  <span>
-                    Menampilkan{" "}
-                    {safeUsersPage * USERS_PER_PAGE + 1}-
-                    {Math.min(
-                      (safeUsersPage + 1) * USERS_PER_PAGE,
-                      filteredUsers.length,
-                    )}{" "}
-                    dari {filteredUsers.length} akun
-                  </span>
-                  <div>
-                    <button
-                      type="button"
-                      disabled={safeUsersPage === 0}
-                      onClick={() => setUsersPage(Math.max(0, safeUsersPage - 1))}
-                    >
-                      Sebelumnya
-                    </button>
-                    <span className="acc-tx-pageinfo">
-                      {safeUsersPage + 1} / {usersPageCount}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={safeUsersPage >= usersPageCount - 1}
-                      onClick={() =>
-                        setUsersPage(
-                          Math.min(usersPageCount - 1, safeUsersPage + 1),
-                        )
-                      }
-                    >
-                      Berikutnya
-                    </button>
-                  </div>
-                </div>
-              )}
-            </>
+            <UsersSection
+              canManageAdmins={canManageAdmins(adminRole)}
+              adminAccounts={adminAccounts}
+              busy={busy}
+              onChangeAdminAccess={(input) => void changeAdminAccess(input)}
+              usersQuery={usersQuery}
+              onUsersQueryChange={(value) => {
+                setUsersQuery(value);
+                // Halaman kembali ke awal: menjaga halaman 4 saat
+                // hasil menyempit membuat daftar tampak kosong.
+                setUsersPage(0);
+              }}
+              normalizedUsersQuery={normalizedUsersQuery}
+              filteredUsers={filteredUsers}
+              visibleUsers={visibleUsers}
+              usersData={usersData}
+              promoteRole={promoteRole}
+              onPromoteRoleChange={(userId, role) =>
+                setPromoteRole((current) => ({ ...current, [userId]: role }))}
+              usersPageCount={usersPageCount}
+              safeUsersPage={safeUsersPage}
+              onUsersPageChange={setUsersPage}
+            />
           )}
-
           {section === "system" && overview && (
             <>
               <SectionHead
