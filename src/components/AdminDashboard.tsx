@@ -7,8 +7,6 @@ import { compareCatalogItems, extractNominalAmount } from "@/lib/nominal-sort";
 import AdminCatalogTools from "@/components/AdminCatalogTools";
 import PaymentGatewayPanel from "@/components/PaymentGatewayPanel";
 import { useConfirm } from "@/components/AdminConfirmDialog";
-import AffiliatePerformancePanel from "@/components/AffiliatePerformancePanel";
-import AffiliateDirectoryPanel from "@/components/AffiliateDirectoryPanel";
 import ReceiptsSection, {
   type ReceiptRow,
 } from "@/components/admin/sections/ReceiptsSection";
@@ -17,6 +15,9 @@ import UsersSection, {
   type AdminAccountsPayload,
   type AdminUsersPayload,
 } from "@/components/admin/sections/UsersSection";
+import AffiliatesSection, {
+  type AffiliatePayload,
+} from "@/components/admin/sections/AffiliatesSection";
 import { STATUS_LABEL as ORDER_STATUS_LABELS } from "@/lib/order-status-display";
 import {
   canManageAdmins,
@@ -283,36 +284,6 @@ type AdminPointsPayload = {
   }>;
 };
 
-type AffiliatePayload = {
-  stats: {
-    affiliates: number;
-    active: number;
-    pending: number;
-    available: number;
-    reserved: number;
-    withdrawn: number;
-    cancelled: number;
-  };
-  affiliates: Array<{
-    code: string;
-    displayName: string;
-    userId: string | null;
-    commissionRate: number;
-    status: string;
-    createdAt: string;
-  }>;
-  commissions: Array<{
-    id: number;
-    affiliateCode: string;
-    orderId: string;
-    baseProfit: number;
-    rate: number;
-    amount: number;
-    status: string;
-    availableAt: string | null;
-    createdAt: string;
-  }>;
-};
 
 type PromotionPayload = {
   promotions: Array<{
@@ -634,12 +605,7 @@ export { NAV, NAV_GROUPS };
  */
 const STATUS_LABEL = ORDER_STATUS_LABELS;
 
-/**
- * Status komisi, diterjemahkan.
- *
- * Nilai di database tetap bahasa Inggris karena dibaca constraint dan
- * dipakai logika pencairan. Yang diterjemahkan hanya yang ditampilkan.
- */
+
 /*
  * Fee layanan merchant pada satu baris transaksi.
  *
@@ -6864,83 +6830,8 @@ const txDataStamp = txRange.preset
           )}
 
           {section === "affiliates" && overview && affiliateData && (
-            <>
-              <SectionHead
-                eyebrow="Mitra"
-                title="Afiliasi"
-                copy="Satu tempat untuk mitra: periksa permintaan, buat dan hubungkan kode, bagikan link, lalu pantau kinerjanya. Pencairan ada di halaman terpisah."
-                action={
-                  <div className="acc-action-panel">
-                    <Link className="acc-primary-link" href="/admin/affiliates">
-                      Buka pencairan afiliasi →
-                    </Link>
-                  </div>
-                }
-              />
-
-              {/*
-                Urutannya mengikuti pertanyaan operator:
-                  "ada yang minta gabung?" -> permissions
-                  "mitra saya siapa, link-nya mana?" -> direktori
-                  "bagaimana hasilnya?" -> kinerja + ledger
-                Direktori tidak lagi hidup di halaman pencairan, jadi
-                membuat mitra tidak lagi menuntut perpindahan halaman.
-              */}
-              <AffiliatePerformancePanel />
-              <AffiliateDirectoryPanel />
-
-              <div className="acc-metrics">
-                <article>
-                  <small>Mitra aktif</small>
-                  <strong>{affiliateData.stats.active}</strong>
-                  <span>dari {affiliateData.stats.affiliates} mitra</span>
-                </article>
-                <article>
-                  <small>Menunggu</small>
-                  <strong>{formatIDR(affiliateData.stats.pending)}</strong>
-                  <span>order lunas atau diproses</span>
-                </article>
-                <article>
-                  <small>Siap dicairkan</small>
-                  <strong>{formatIDR(affiliateData.stats.available)}</strong>
-                  <span>{formatIDR(affiliateData.stats.reserved)} sedang dipesan</span>
-                </article>
-                <article>
-                  <small>Sudah dibayar</small>
-                  <strong>{formatIDR(affiliateData.stats.withdrawn)}</strong>
-                  <span>pencairan selesai</span>
-                </article>
-              </div>
-
-              <div className="acc-table-card">
-                <div className="acc-receipts-head">
-                  <span>Order</span>
-                  <span>Mitra</span>
-                  <span>Laba dasar</span>
-                  <span>Komisi</span>
-                  <span>Status</span>
-                </div>
-                {affiliateData.commissions.slice(0, 50).map((row) => (
-                  <div className="acc-receipts-row" key={row.id}>
-                    <div>
-                      <strong>{row.orderId}</strong>
-                      <span>{formatTime(row.createdAt)}</span>
-                    </div>
-                    <span>{row.affiliateCode}</span>
-                    <strong>{formatIDR(row.baseProfit)}</strong>
-                    <strong>{formatIDR(row.amount)}</strong>
-                    <span className={"acc-status " + row.status}>
-                      {COMMISSION_STATUS_LABEL[row.status] ?? row.status}
-                    </span>
-                  </div>
-                ))}
-                {affiliateData.commissions.length === 0 && (
-                  <div className="acc-empty">Belum ada riwayat komisi.</div>
-                )}
-              </div>
-            </>
+            <AffiliatesSection affiliateData={affiliateData} />
           )}
-
           {section === "users" && (
             <UsersSection
               canManageAdmins={canManageAdmins(adminRole)}
