@@ -166,7 +166,7 @@ test("orders route: pesan penolakan per jenis produk", () => {
 });
 
 test("UI: banner a/n NAMA untuk produk non-game", () => {
-  const ui = readFileSync("src/components/TopupExperience.tsx", "utf8");
+  const ui = readFileSync("src/components/AccountTargetForm.tsx", "utf8");
   assert.ok(
     ui.includes("accountSchema.kind === \"phone\""),
     "banner harus bercabang per jenis skema",

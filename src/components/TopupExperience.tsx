@@ -9,10 +9,7 @@ import {
   type PaymentMethod,
 } from "@/lib/catalog";
 import {
-  accountFieldOptionLabel,
-  accountFieldOptionValue,
   getGameAccountSchema,
-  sanitizeAccountField,
   validateGameAccountTarget,
 } from "@/lib/game-account";
 import { formatIDR } from "@/lib/pricing";
@@ -33,6 +30,9 @@ import {
 import { takeRetryPrefill } from "@/lib/order-retry";
 import PaymentMethodGroups from "@/components/PaymentMethodGroups";
 import NominalSections, { type ProductArtwork } from "@/components/NominalSections";
+import AccountTargetForm, {
+  type UsernameCheckState,
+} from "@/components/AccountTargetForm";
 import PriceBreakdown from "@/components/PriceBreakdown";
 import { BRAND } from "@/lib/brand";
 
@@ -50,24 +50,6 @@ type PublicMerchant = {
   id: string;
   name: string;
   address: string | null;
-};
-type UsernameCheckStatus =
-  | "idle"
-  | "loading"
-  | "success"
-  | "pending"
-  | "error"
-  // Provider tidak tersedia untuk game ini (route belum dikonfigurasi, atau
-  // game memang tidak memakai checker eksternal). Bukan kegagalan — form tetap
-  // valid dan checkout tetap bisa dilanjutkan.
-  | "unavailable";
-type UsernameCheckState = {
-  status: UsernameCheckStatus;
-  nickname?: string;
-  server?: string;
-  region?: string | null;
-  message?: string;
-  purchaseLimit?: PublicPurchaseLimit | null;
 };
 
 /**
@@ -1335,206 +1317,24 @@ export default function TopupExperience({
             <span className="preview-badge">Pembayaran aman</span>
           </div>
 
-          <div
-            className="form-block account-form-block"
-            id="account-data"
-            style={{ scrollMarginTop: "90px" }}
-          >
-            {accountError && (
-              <div
-                className="account-validation-error"
-                role="alert"
-                aria-live="assertive"
-              >
-                <span
-                  className="account-validation-error-icon"
-                  aria-hidden="true"
-                >
-                  !
-                </span>
-                <span className="account-validation-error-copy">
-                  <strong>Data akun belum lengkap</strong>
-                  <small>{accountError}</small>
-                </span>
-              </div>
-            )}
-            <div className="form-label">
-              <span className="step-number">1</span>
-              <div>
-                <strong>Data akun</strong>
-                <small>{accountSchema.helper}</small>
-              </div>
-            </div>
-            <div
-              className={accountSchema.server ? "input-grid two" : "input-grid"}
-            >
-              <label>
-                <span>{accountSchema.user.label}</span>
-                <input
-                  inputMode={accountSchema.user.inputMode}
-                  maxLength={accountSchema.user.maxLength}
-                  placeholder={accountSchema.user.placeholder}
-                  value={userId}
-                  onChange={(event) => {
-                    setUserId(
-                      sanitizeAccountField(
-                        event.target.value,
-                        accountSchema.user,
-                      ),
-                    );
-                    setAccountError("");
-                    setUsernameCheck({ status: "idle" });
-                  }}
-                />
-              </label>
-              {accountSchema.server && (
-                <label>
-                  <span>{accountSchema.server.label}</span>
-                  {accountSchema.server.options ? (
-                    <select
-                      value={serverId}
-                      onChange={(event) => {
-                        setServerId(event.target.value);
-                        setAccountError("");
-                        setUsernameCheck({ status: "idle" });
-                      }}
-                    >
-                      <option value="">
-                        {accountSchema.server.placeholder}
-                      </option>
-                      {accountSchema.server.options.map((option) => (
-                        <option
-                          key={accountFieldOptionValue(option)}
-                          value={accountFieldOptionValue(option)}
-                        >
-                          {accountFieldOptionLabel(option)}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      inputMode={accountSchema.server.inputMode}
-                      maxLength={accountSchema.server.maxLength}
-                      placeholder={accountSchema.server.placeholder}
-                      value={serverId}
-                      onChange={(event) => {
-                        setServerId(
-                          sanitizeAccountField(
-                            event.target.value,
-                            accountSchema.server!,
-                          ),
-                        );
-                        setAccountError("");
-                        setUsernameCheck({ status: "idle" });
-                      }}
-                    />
-                  )}
-                </label>
-              )}
-            </div>
-
-            {canCheckUsername && usernameCheck.status !== "idle" && (
-              <div className="account-auto-check" aria-live="polite">
-                <div
-                  className={`account-check-banner ${usernameCheck.status}`}
-                  role="status"
-                >
-                  {usernameCheck.status === "loading" ? (
-                    <>
-                      <span className="account-check-icon" aria-hidden="true">
-                        ↻
-                      </span>
-                      <span className="account-check-copy">
-                        <strong>Memeriksa akun...</strong>
-                        {/* "Zone" hanya relevan untuk game yang menanyakan
-                            server. Valorant, FC Mobile, dan 12 game lain tidak
-                            punya kolom itu sama sekali. */}
-                        <small>
-                          {accountSchema.server
-                            ? "Sebentar, kami memeriksa ID dan Zone Anda."
-                            : "Sebentar, kami memeriksa ID akun Anda."}
-                        </small>
-                      </span>
-                    </>
-                  ) : usernameCheck.status === "success" ? (
-                    <>
-                      <span className="account-check-icon" aria-hidden="true">
-                        ✓
-                      </span>
-                      <span className="account-check-copy">
-                        <span>
-                          {accountSchema.kind === "phone" ||
-                          accountSchema.kind === "numeric-bill" ? (
-                            <>
-                              a/n{" "}
-                              <strong>{usernameCheck.nickname}</strong>
-                            </>
-                          ) : (
-                            <>
-                              Akun Anda{" "}
-                              <strong>
-                                {usernameCheck.nickname ?? "terverifikasi"}
-                              </strong>
-                            </>
-                          )}
-                          .
-                        </span>
-                        <small>
-                          {[
-                            usernameCheck.region,
-                            // Tanpa Kolom server, `serverId` selalu kosong —
-                            // menampilkan "Zone " dengan nilai kosong hanya
-                            // menambah kebisingan.
-                            accountSchema.server
-                              ? `Zone ${usernameCheck.server ?? serverId}`
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </small>
-                        {summarizePurchaseLimit(usernameCheck.purchaseLimit).map(
-                          (line) => (
-                            <small key={line}>{line}</small>
-                          ),
-                        )}
-                      </span>
-                    </>
-                  ) : usernameCheck.status === "unavailable" ? (
-                    <>
-                      <span className="account-check-icon" aria-hidden="true">
-                        i
-                      </span>
-                      <span className="account-check-copy">
-                        <strong>Pengecekan otomatis tidak tersedia</strong>
-                        <small>{usernameCheck.message}</small>
-                      </span>
-                    </>
-                  ) : usernameCheck.status === "pending" ? (
-                    <>
-                      <span className="account-check-icon" aria-hidden="true">
-                        …
-                      </span>
-                      <span className="account-check-copy">
-                        <strong>Masih diproses</strong>
-                        <small>{usernameCheck.message}</small>
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="account-check-icon" aria-hidden="true">
-                        !
-                      </span>
-                      <span className="account-check-copy">
-                        <strong>Belum terverifikasi</strong>
-                        <small>{usernameCheck.message}</small>
-                      </span>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
+          <AccountTargetForm
+            accountSchema={accountSchema}
+            userId={userId}
+            serverId={serverId}
+            accountError={accountError}
+            canCheckUsername={canCheckUsername}
+            usernameCheck={usernameCheck}
+            onUserIdChange={(value) => {
+              setUserId(value);
+              setAccountError("");
+              setUsernameCheck({ status: "idle" });
+            }}
+            onServerChange={(value) => {
+              setServerId(value);
+              setAccountError("");
+              setUsernameCheck({ status: "idle" });
+            }}
+          />
           {viewerState === "guest" && (
             <div
               className="form-block guest-receipt-block"
