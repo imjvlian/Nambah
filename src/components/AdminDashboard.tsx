@@ -22,6 +22,13 @@ import {
 } from "@/lib/admin-scope";
 import { BRAND } from "@/lib/brand";
 import BrandLogo from "@/components/BrandLogo";
+import SupplierActionButton, {
+  type ActionState,
+} from "@/components/admin/SupplierActionButton";
+import SectionHead from "@/components/admin/SectionHead";
+import CashFlowChart from "@/components/admin/CashFlowChart";
+import RoadmapCard from "@/components/admin/RoadmapCard";
+import { formatTime, formatWibDayLabel } from "@/components/admin/admin-format";
 
 type AdminSection =
   | "overview"
@@ -757,101 +764,6 @@ type CatalogSyncSummaryResult = {
   failures: string[];
 };
 
-type ActionStatus = "idle" | "running" | "ok" | "error";
-
-type ActionState = {
-  status: ActionStatus;
-  /** Pesan singkat hasil terakhir, ditampilkan di bawah tombol. */
-  message: string;
-  /** Waktu hasil terakhir, supaya admin tahu ini data lama atau baru. */
-  at: string | null;
-};
-
-const ACTION_STATE: Record<ActionStatus, string> = {
-  idle: "",
-  running: "⏳ ",
-  ok: "✓ ",
-  error: "! ",
-};
-
-function formatTime(value: string | null | undefined) {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return new Intl.DateTimeFormat("id-ID", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
-}
-
-/**
- * Label tanggal untuk baris harian arus kas.
- *
- * Bucket harian memakai kunci `YYYY-MM-DD` hasil `toISOString()` di server,
- * jadi string itu sudah MEWAKILI tengah malam UTC - bukan jam dinding.
- * `new Date("2026-10-14")` akan mem-parse-nya sebagai tengah malam
- * LOKAL, dan di server yang timezone-nya bukan UTC tanggalnya bisa geser
- * sehari. Karena itu offset nol ditulis secara eksplisit, lalu diformat
- * dengan `timeZone: UTC` supaya hasilnya tidak ikut timezone browser
- * operator.
- */
-function formatWibDayLabel(dayKey: string) {
-  const date = new Date(`${dayKey}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime())) return dayKey;
-
-  return new Intl.DateTimeFormat("id-ID", {
-    timeZone: "UTC",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(date);
-}
-
-/**
- * Tombol aksi supplier dengan status sendiri: spinner saat berjalan, lalu hasil
- * terakhir (sukses/gagal) beserta waktunya. Tanpa ini admin tidak bisa tahu
- * tombol mana yang sedang diproses atau hasil terakhirnya apa.
- */
-function SupplierActionButton({
-  action,
-  label,
-  busyLabel,
-  busy,
-  state,
-  onClick,
-}: {
-  action: string;
-  label: string;
-  busyLabel: string;
-  busy: string;
-  state?: ActionState;
-  onClick: () => void;
-}) {
-  const status = state?.status ?? "idle";
-  const running = status === "running";
-
-  return (
-    <div className={`acc-action acc-action-${status}`} data-action={action}>
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={Boolean(busy)}
-        aria-busy={running || undefined}
-      >
-        {running ? busyLabel : label}
-      </button>
-      <span className="acc-action-status" role="status">
-        {state?.message ? (
-          <>
-            <b aria-hidden="true">{ACTION_STATE[status]}</b>
-            {state.message}
-            {state.at ? <em>{formatTime(state.at)}</em> : null}
-          </>
-        ) : null}
-      </span>
-    </div>
-  );
-}
 
 function numberOrDash(value: number | null | undefined) {
   return value === null || value === undefined ? "—" : String(value);
@@ -923,129 +835,6 @@ function marginOf(product: CatalogProduct, sellingPrice: number) {
   return marginDariModal(
     kandidat.length > 0 ? Math.min(...kandidat) : null,
     sellingPrice,
-  );
-}
-
-function SectionHead({
-  eyebrow,
-  title,
-  copy,
-  action,
-}: {
-  eyebrow: string;
-  title: string;
-  copy: string;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="acc-section-head">
-      <div>
-        <span className="acc-eyebrow">{eyebrow}</span>
-        <h2>{title}</h2>
-        <p>{copy}</p>
-      </div>
-      {action}
-    </div>
-  );
-}
-
-/**
- * Grafik batang omzet harian.
- *
- * SVG inline, bukan chart library. Alasannya ukuran: satu seri, satu sumbu,
- * dan{max 90} bar yang datanya sudah dihitung di server. Chart library
- * menambah ratusan kilobyte ke halaman admin untuk sesuatu yang bisa
- * dirender sebagai daftar `<rect>`.
- *
- * SUMBUNYA TIDAK DIMULAI DARI NOL saat semua hari kosong - kalau tidak,
- * chart akan menampilkan batang raksasa yang sebenarnya tidak ada, dan
- * terbaca sebagai ada omzet. Kasus itu ditandai eksplisit lewat
- * `acc-empty`.
- */
-function CashFlowChart({
-  days,
-  profit,
-}: {
-  days: CashFlowPayload["days"];
-  profit: number;
-}) {
-  if (days.length === 0) {
-    return <div className="acc-empty">Belum ada data pada periode ini.</div>;
-  }
-
-  const hasRevenue = days.some((day) => day.grossRevenue > 0);
-  if (!hasRevenue) {
-    return (
-      <div className="acc-empty">
-        Belum ada penjualan selesai pada periode ini. Order yang gagal atau
-        masih diproses tidak dihitung sebagai omzet.
-      </div>
-    );
-  }
-
-  const max = Math.max(...days.map((day) => day.grossRevenue), 1);
-  // 90 hari pada lebar penuh ~= 4px per batang. Di bawah itu batang
-  // mulai saling tumpang tindih dan grafik jadi noise.
-  const barGap = days.length > 60 ? 1 : days.length > 30 ? 2 : 4;
-  const chartHeight = 150;
-
-  return (
-    <div className="acc-chart">
-      <div className="acc-chart-bars" style={{ gap: `${barGap}px` }}>
-        {days.map((day) => {
-          const height = Math.max(
-            day.grossRevenue > 0 ? 3 : 1,
-            Math.round((day.grossRevenue / max) * chartHeight),
-          );
-          const label = `${day.date}: ${formatIDR(day.grossRevenue)} dari ${day.orders} pesanan`;
-          return (
-            <span
-              key={day.date}
-              className={
-                day.grossRevenue > 0 ? "acc-chart-bar" : "acc-chart-bar empty"
-              }
-              style={{ height: `${height}px` }}
-              title={label}
-              aria-label={label}
-              role="img"
-            />
-          );
-        })}
-      </div>
-      <div className="acc-chart-axis">
-        <span>{days[0]?.date.slice(5)}</span>
-        <span>
-          puncak {formatIDR(max)} · margin total {formatIDR(profit)}
-        </span>
-        <span>{days[days.length - 1]?.date.slice(5)}</span>
-      </div>
-    </div>
-  );
-}
-
-function RoadmapCard({
-  title,
-  status,
-  copy,
-}: {
-  title: string;
-  status: "live" | "foundation" | "planned";
-  copy: string;
-}) {
-  return (
-    <article className="acc-roadmap-card">
-      <div>
-        <strong>{title}</strong>
-        <span className={`acc-roadmap-status ${status}`}>
-          {status === "live"
-            ? "Jalan"
-            : status === "foundation"
-              ? "Pondasi"
-              : "Direncanakan"}
-        </span>
-      </div>
-      <p>{copy}</p>
-    </article>
   );
 }
 
